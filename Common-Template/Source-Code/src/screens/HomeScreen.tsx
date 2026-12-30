@@ -116,6 +116,7 @@ export function HomeScreen({ navigation }: Props) {
             onPress={item.onPress}
             accessibilityRole="button"
             accessibilityLabel={item.label}
+            accessibilityHint={item.description}
             style={({ pressed }) => [styles.shortcutCard, pressed && { opacity: 0.85 }]}
           >
             <View style={styles.shortcutIcon}>
@@ -239,7 +240,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   shortcutCard: {
-    width: '48%',
+    width: '47%',
     flexGrow: 1,
     backgroundColor: colors.surface,
     borderRadius: radii.xl,
