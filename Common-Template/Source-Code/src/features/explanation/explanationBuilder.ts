@@ -149,7 +149,13 @@ function buildContextSentence(
 
     const opener =
       format === 'job_application'
-        ? `During ${range}${durationClause}, I took a career break${reasonClause}.`
+        ? tone === 'simple'
+          ? `I took a break from work${reasonClause} during ${range}${durationClause}.`
+          : tone === 'warm'
+            ? `I stepped away from work${reasonClause} during ${range}${durationClause}.`
+            : tone === 'confident'
+              ? `My career break${reasonClause} spanned ${range}${durationClause}.`
+              : `During ${range}${durationClause}, I took a career break${reasonClause}.`
         : tone === 'simple'
           ? `From ${range}${durationClause}, I took time away from work${reasonClause}.`
           : tone === 'warm'
@@ -226,9 +232,27 @@ function buildTransitionSentence(
   tone: ExplanationTone,
 ): string {
   if (format === 'resume_gap') {
-    return ensureSentence('Looking ahead to my next work opportunity');
+    if (tone === 'simple') {
+      return 'I look forward to my next work opportunity.';
+    }
+    if (tone === 'warm') {
+      return 'I am looking forward to the next chapter in my work journey.';
+    }
+    if (tone === 'confident') {
+      return 'I look forward to discussing my next opportunity.';
+    }
+    return 'Looking ahead to my next work opportunity.';
   }
   if (format === 'job_application') {
+    if (tone === 'simple') {
+      return 'I look forward to my next work opportunity.';
+    }
+    if (tone === 'warm') {
+      return 'I welcome the chance to discuss my next steps.';
+    }
+    if (tone === 'confident') {
+      return 'I look forward to discussing my next opportunity.';
+    }
     return 'I welcome the opportunity to discuss my next steps.';
   }
 

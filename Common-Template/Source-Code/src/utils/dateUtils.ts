@@ -147,12 +147,12 @@ export function detectTimelineRelations(breaks: CareerBreak[]): TimelineRelation
           type: 'overlapping',
           description: `"${a.title}" and "${b.title}" overlap. They remain separate unless you choose to edit them.`,
         });
-      } else if (gapDays >= 1 && gapDays <= 31) {
+      } else if (gapDays === 1) {
         relations.push({
           breakAId: a.id,
           breakBId: b.id,
           type: 'adjacent',
-          description: `"${a.title}" and "${b.title}" are back-to-back (${gapDays} ${gapDays === 1 ? 'day' : 'days'} apart). They are kept separate.`,
+          description: `"${a.title}" ends immediately before "${b.title}" begins. They are kept separate.`,
         });
       }
     }
