@@ -20,6 +20,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CareerBreakDetail'>;
 export function CareerBreakDetailScreen({ route, navigation }: Props) {
   const { breakId } = route.params;
   const { careerBreaks, deleteCareerBreak } = useApp();
+  const [deleting, setDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const entry = careerBreaks.find((b) => b.id === breakId);
 
   if (!entry) {
@@ -39,8 +41,16 @@ export function CareerBreakDetailScreen({ route, navigation }: Props) {
   }
 
   const performDelete = async () => {
-    await deleteCareerBreak(entry.id);
-    navigation.goBack();
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      await deleteCareerBreak(entry.id);
+      navigation.goBack();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Unable to delete this entry.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const confirmDelete = () => {
@@ -120,10 +130,17 @@ export function CareerBreakDetailScreen({ route, navigation }: Props) {
         label="Build an Explanation from This Entry"
         size="lg"
         icon="document-text-outline"
+        disabled={deleting}
         onPress={() =>
           navigation.navigate('ExplanationBuilder', { initialBreakId: entry.id })
         }
       />
+
+      {deleteError ? (
+        <Card tone="danger">
+          <Text style={styles.deleteError}>{deleteError}</Text>
+        </Card>
+      ) : null}
 
       <View style={styles.actionRow}>
         <Button
@@ -131,6 +148,7 @@ export function CareerBreakDetailScreen({ route, navigation }: Props) {
           variant="outline"
           icon="create-outline"
           style={{ flex: 1 }}
+          disabled={deleting}
           onPress={() => navigation.navigate('CareerBreakForm', { breakId: entry.id })}
         />
         <Button
@@ -138,6 +156,7 @@ export function CareerBreakDetailScreen({ route, navigation }: Props) {
           variant="danger"
           icon="trash-outline"
           style={{ flex: 1 }}
+          loading={deleting}
           onPress={confirmDelete}
         />
       </View>
@@ -152,6 +171,7 @@ const styles = StyleSheet.create({
   dateText: { ...typography.bodyMedium, color: colors.textSecondary },
   sectionTitle: { ...typography.label, color: colors.textSecondary },
   body: { ...typography.body, color: colors.textPrimary },
+  deleteError: { ...typography.bodySmall, color: colors.danger },
   emptyText: { ...typography.bodySmall, color: colors.textMuted, fontStyle: 'italic' },
   pillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   skillPill: {
