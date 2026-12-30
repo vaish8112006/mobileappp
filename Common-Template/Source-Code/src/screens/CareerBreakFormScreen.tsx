@@ -12,7 +12,7 @@ import { DatePickerField } from '../components/DatePickerField';
 import { CAREER_BREAK_CATEGORIES } from '../features/categories/categories';
 import { useApp } from '../state/AppContext';
 import { CareerBreakCategoryId } from '../types';
-import { formatDurationLabel, todayIsoDate } from '../utils/dateUtils';
+import { formatDurationLabel } from '../utils/dateUtils';
 import {
   CareerBreakValidationErrors,
   parseActivitiesList,
@@ -29,8 +29,8 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
   const existing = breakId ? careerBreaks.find((b) => b.id === breakId) : undefined;
 
   const [title, setTitle] = useState(existing?.title ?? '');
-  const [startDate, setStartDate] = useState(existing?.startDate ?? todayIsoDate());
-  const [endDate, setEndDate] = useState<string | null>(existing?.endDate ?? todayIsoDate());
+  const [startDate, setStartDate] = useState(existing?.startDate ?? '');
+  const [endDate, setEndDate] = useState<string | null>(existing?.endDate ?? null);
   const [isOngoing, setIsOngoing] = useState(existing?.isOngoing ?? false);
   const [category, setCategory] = useState<CareerBreakCategoryId | null>(
     existing?.category ?? null,
@@ -60,7 +60,10 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
     }
   }, [existing]);
 
-  const durationPreview = formatDurationLabel(startDate, endDate, isOngoing);
+  const durationPreview =
+    startDate && (endDate || isOngoing)
+      ? formatDurationLabel(startDate, endDate, isOngoing)
+      : '';
 
   const handleSave = async () => {
     const input = {
@@ -119,6 +122,7 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
         <DatePickerField
           label="Start Date"
           value={startDate}
+          helper="Required to place this break on your timeline."
           onChange={(iso) => {
             setStartDate(iso);
             if (errors.dates) setErrors((prev) => ({ ...prev, dates: undefined }));
@@ -136,7 +140,6 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
             value={isOngoing}
             onValueChange={(val) => {
               setIsOngoing(val);
-              if (!val && !endDate) setEndDate(todayIsoDate());
               if (errors.dates) setErrors((prev) => ({ ...prev, dates: undefined }));
             }}
             trackColor={{ false: colors.borderStrong, true: colors.primary }}
@@ -155,7 +158,9 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
           helper={
             durationPreview && !errors.dates
               ? `Estimated length: ${durationPreview}`
-              : undefined
+              : !isOngoing
+                ? 'Select an end date, or mark this break as ongoing.'
+                : undefined
           }
         />
 
@@ -174,7 +179,7 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
           {CAREER_BREAK_CATEGORIES.map((cat) => (
             <Chip
               key={cat.id}
-              label={cat.shortLabel}
+              label={cat.label}
               icon={cat.iconName}
               selected={category === cat.id}
               onPress={() =>
