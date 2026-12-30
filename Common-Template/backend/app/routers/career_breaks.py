@@ -1,5 +1,7 @@
 """Career-break CRUD endpoints strictly scoped by RLS to the authenticated user."""
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from ..auth import AuthenticatedUser, get_current_user
@@ -75,7 +77,7 @@ async def create_career_break(
 
 @router.put("/{break_id}", response_model=CareerBreakResponse)
 async def update_career_break(
-    break_id: str,
+    break_id: UUID,
     payload: CareerBreakUpdateRequest,
     user: AuthenticatedUser = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
@@ -94,15 +96,10 @@ async def update_career_break(
 
 @router.delete("/{break_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_career_break(
-    break_id: str,
+    break_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> Response:
     repo = SupabaseRepository(settings, user)
-    await repo.request(
-        "DELETE",
-        "career_breaks",
-        params={"id": f"eq.{break_id}", "user_id": f"eq.{user.user_id}"},
-        prefer="return=minimal",
-    )
+    await repo.rpc("delete_own_career_break", {"p_break_id": str(break_id)})
     return Response(status_code=status.HTTP_204_NO_CONTENT)

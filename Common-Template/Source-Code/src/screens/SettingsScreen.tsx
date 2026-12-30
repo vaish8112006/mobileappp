@@ -44,6 +44,7 @@ export function SettingsScreen({ navigation }: Props) {
     profile?.preferredTone ?? 'professional',
   );
   const [savedProfileMsg, setSavedProfileMsg] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -56,11 +57,14 @@ export function SettingsScreen({ navigation }: Props) {
   }, [profile]);
 
   const handleSaveProfile = async () => {
+    setProfileError(null);
     setBusy(true);
     try {
       await updateProfile({ fullName, targetRole, preferredTone });
       setSavedProfileMsg(true);
       setTimeout(() => setSavedProfileMsg(false), 2500);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Unable to save profile changes.');
     } finally {
       setBusy(false);
     }
@@ -180,6 +184,7 @@ export function SettingsScreen({ navigation }: Props) {
           onPress={() => void handleSaveProfile()}
           loading={busy}
         />
+        {profileError ? <Text style={styles.signOutError}>{profileError}</Text> : null}
       </Card>
 
       <Card>

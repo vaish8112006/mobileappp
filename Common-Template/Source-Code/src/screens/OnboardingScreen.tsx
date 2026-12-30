@@ -51,14 +51,24 @@ export function OnboardingScreen({ navigation }: Props) {
   const { completeOnboarding, isAuthenticated } = useApp();
   const listRef = useRef<FlatList<SlideItem>>(null);
   const [index, setIndex] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const width = Dimensions.get('window').width;
 
   const finishOnboarding = async () => {
-    await completeOnboarding();
-    if (isAuthenticated) {
-      navigation.replace('MainTabs');
-    } else {
-      navigation.replace('Auth');
+    setError(null);
+    setSaving(true);
+    try {
+      await completeOnboarding();
+      if (isAuthenticated) {
+        navigation.replace('MainTabs');
+      } else {
+        navigation.replace('Auth');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save onboarding progress.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -87,6 +97,7 @@ export function OnboardingScreen({ navigation }: Props) {
             variant="ghost"
             size="sm"
             onPress={() => void finishOnboarding()}
+            loading={saving}
           />
         ) : (
           <View style={{ width: 64 }} />
@@ -114,6 +125,7 @@ export function OnboardingScreen({ navigation }: Props) {
       />
 
       <View style={styles.footer}>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.dots} accessible accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
           {SLIDES.map((s, i) => (
             <View
@@ -126,6 +138,7 @@ export function OnboardingScreen({ navigation }: Props) {
           label={index === SLIDES.length - 1 ? 'Get Started' : 'Next'}
           size="lg"
           onPress={handleNext}
+          loading={saving}
           icon={index === SLIDES.length - 1 ? 'arrow-forward' : undefined}
         />
       </View>
@@ -194,4 +207,5 @@ const styles = StyleSheet.create({
     width: 24,
     backgroundColor: colors.primary,
   },
+  error: { ...typography.bodySmall, color: colors.danger, textAlign: 'center' },
 });

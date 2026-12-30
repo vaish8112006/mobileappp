@@ -1,6 +1,6 @@
 """Profile endpoints scoped to the authenticated user."""
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from ..auth import AuthenticatedUser, get_current_user
 from ..config import Settings, get_settings
@@ -18,6 +18,7 @@ def _to_response(row: dict, email: str) -> ProfileResponse:
         targetRole=row.get("target_role", ""),
         preferredTone=row.get("preferred_tone", "professional"),
         onboardingCompleted=bool(row.get("onboarding_completed", False)),
+        createdAt=row.get("created_at"),
         updatedAt=row.get("updated_at"),
     )
 
@@ -30,12 +31,13 @@ async def get_profile(
     repo = SupabaseRepository(settings, user)
     rows = await repo.request("GET", "profiles", params={"id": f"eq.{user.user_id}", "select": "*"})
     if not rows:
-        created = await repo.request(
+        rows = await repo.request(
             "POST",
             "profiles",
             json={"id": user.user_id, "full_name": ""},
+            prefer="resolution=merge-duplicates,return=representation",
         )
-        return _to_response(created[0], user.email)
+        return _to_response(rows[0], user.email)
     return _to_response(rows[0], user.email)
 
 
@@ -63,7 +65,18 @@ async def update_profile(
         json=patch,
     )
     if not rows:
-        return ProfileResponse(id=user.user_id, email=user.email)
+        rows = await repo.request(
+            "POST",
+            "profiles",
+            params={"on_conflict": "id"},
+            json={"id": user.user_id, **patch},
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+    if not rows:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to update profile.",
+        )
     return _to_response(rows[0], user.email)
 
 

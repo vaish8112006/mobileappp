@@ -1,5 +1,7 @@
 """Explanation generation and saved-explanations CRUD endpoints."""
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from ..auth import AuthenticatedUser, get_current_user
@@ -57,14 +59,19 @@ async def build_explanation(
     settings: Settings = Depends(get_settings),
 ) -> GeneratedExplanationResponse:
     repo = SupabaseRepository(settings, user)
-    id_filter = f"in.({','.join(payload.careerBreakIds)})"
+    requested_ids = [str(break_id) for break_id in payload.careerBreakIds]
+    id_filter = f"in.({','.join(requested_ids)})"
     rows = await repo.request(
         "GET",
         "career_breaks",
-        params={"id": id_filter, "select": "*"},
+        params={
+            "id": id_filter,
+            "user_id": f"eq.{user.user_id}",
+            "select": "*",
+        },
     )
     breaks = [map_break_row(r) for r in (rows or [])]
-    if not breaks:
+    if len(breaks) != len(requested_ids):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No matching career-break entries found for this account.",
@@ -85,6 +92,21 @@ async def save_explanation(
     settings: Settings = Depends(get_settings),
 ) -> SavedExplanationResponse:
     repo = SupabaseRepository(settings, user)
+    requested_ids = [str(break_id) for break_id in payload.careerBreakIds]
+    owned_breaks = await repo.request(
+        "GET",
+        "career_breaks",
+        params={
+            "id": f"in.({','.join(requested_ids)})",
+            "user_id": f"eq.{user.user_id}",
+            "select": "id",
+        },
+    )
+    if len(owned_breaks or []) != len(requested_ids):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="One or more career-break entries were not found for this account.",
+        )
     rows = await repo.request(
         "POST",
         "saved_explanations",
@@ -107,7 +129,7 @@ async def save_explanation(
 
 @router.delete("/{explanation_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_explanation(
-    explanation_id: str,
+    explanation_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> Response:

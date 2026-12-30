@@ -26,6 +26,16 @@ type Props = CompositeScreenProps<
 export function PrepareScreen({ navigation }: Props) {
   const { careerBreaks, savedExplanations, deleteExplanation, practiceDrafts } = useApp();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const removeExplanation = async (id: string) => {
+    setDeleteError(null);
+    try {
+      await deleteExplanation(id);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Unable to delete this explanation.');
+    }
+  };
 
   const handleCopy = async (id: string, text: string) => {
     await Clipboard.setStringAsync(text);
@@ -37,13 +47,13 @@ export function PrepareScreen({ navigation }: Props) {
     const msg = `Remove saved explanation "${label}"?`;
     if (Platform.OS === 'web') {
       if (typeof window !== 'undefined' && window.confirm(msg)) {
-        void deleteExplanation(id);
+        void removeExplanation(id);
       }
       return;
     }
     Alert.alert('Delete explanation?', msg, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void deleteExplanation(id) },
+      { text: 'Delete', style: 'destructive', onPress: () => void removeExplanation(id) },
     ]);
   };
 
@@ -124,6 +134,12 @@ export function PrepareScreen({ navigation }: Props) {
         title={`Saved Explanations (${savedExplanations.length})`}
         subtitle="Your approved versions, ready to copy anytime"
       />
+
+      {deleteError ? (
+        <Card tone="danger">
+          <Text style={styles.noteBody}>{deleteError}</Text>
+        </Card>
+      ) : null}
 
       {savedExplanations.length === 0 ? (
         <EmptyState

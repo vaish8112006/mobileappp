@@ -1,8 +1,9 @@
 """Pydantic v2 request and response schemas for Resumenest API."""
 
 from datetime import date, datetime
-from typing import Literal
-from pydantic import BaseModel, Field, model_validator
+from typing import Annotated, Literal
+from uuid import UUID
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 CareerBreakCategory = Literal[
     "family_responsibilities",
@@ -19,24 +20,35 @@ ExplanationLength = Literal["concise", "detailed"]
 ExplanationTone = Literal["professional", "simple", "confident", "warm"]
 
 
-class ProfileResponse(BaseModel):
+class APIModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProfileResponse(APIModel):
     id: str
     email: str = ""
     fullName: str = ""
     targetRole: str = ""
     preferredTone: ExplanationTone = "professional"
     onboardingCompleted: bool = False
+    createdAt: datetime | None = None
     updatedAt: datetime | None = None
 
 
-class ProfileUpdateRequest(BaseModel):
+class ProfileUpdateRequest(APIModel):
     fullName: str | None = Field(default=None, max_length=120)
     targetRole: str | None = Field(default=None, max_length=120)
     preferredTone: ExplanationTone | None = None
     onboardingCompleted: bool | None = None
 
+    @model_validator(mode="after")
+    def require_update_fields(self) -> "ProfileUpdateRequest":
+        if not self.model_fields_set:
+            raise ValueError("Provide at least one profile field to update.")
+        return self
 
-class CareerBreakBase(BaseModel):
+
+class CareerBreakBase(APIModel):
     title: str = Field(..., min_length=1, max_length=120)
     startDate: date
     endDate: date | None = None
@@ -44,11 +56,16 @@ class CareerBreakBase(BaseModel):
     category: CareerBreakCategory | None = None
     customCategoryLabel: str = Field(default="", max_length=80)
     description: str = Field(default="", max_length=2000)
-    activitiesAndSkills: list[str] = Field(default_factory=list)
+    activitiesAndSkills: list[Annotated[str, Field(max_length=120)]] = Field(
+        default_factory=list,
+        max_length=100,
+    )
     notes: str = Field(default="", max_length=2000)
 
     @model_validator(mode="after")
     def validate_dates(self) -> "CareerBreakBase":
+        if not self.title.strip():
+            raise ValueError("Title cannot be blank.")
         today = date.today()
         if self.startDate > today:
             raise ValueError("Start date cannot be in the future.")
@@ -74,21 +91,27 @@ class CareerBreakUpdateRequest(CareerBreakBase):
 
 
 class CareerBreakResponse(CareerBreakBase):
-    id: str
-    userId: str
+    id: UUID
+    userId: UUID
     createdAt: datetime | None = None
     updatedAt: datetime | None = None
 
 
-class GenerateExplanationRequest(BaseModel):
-    careerBreakIds: list[str] = Field(..., min_length=1)
+class GenerateExplanationRequest(APIModel):
+    careerBreakIds: list[UUID] = Field(..., min_length=1, max_length=20)
     format: ExplanationFormat = "interview_spoken"
     length: ExplanationLength = "concise"
     tone: ExplanationTone = "professional"
     targetRole: str = Field(default="", max_length=120)
 
+    @model_validator(mode="after")
+    def require_unique_break_ids(self) -> "GenerateExplanationRequest":
+        if len(set(self.careerBreakIds)) != len(self.careerBreakIds):
+            raise ValueError("Career-break IDs must be unique.")
+        return self
 
-class GeneratedExplanationResponse(BaseModel):
+
+class GeneratedExplanationResponse(APIModel):
     contextSentence: str
     activitiesSentence: str
     readinessSentence: str
@@ -96,8 +119,8 @@ class GeneratedExplanationResponse(BaseModel):
     fullText: str
 
 
-class SavedExplanationCreateRequest(BaseModel):
-    careerBreakIds: list[str] = Field(..., min_length=1)
+class SavedExplanationCreateRequest(APIModel):
+    careerBreakIds: list[UUID] = Field(..., min_length=1, max_length=20)
     label: str = Field(default="", max_length=140)
     format: ExplanationFormat
     length: ExplanationLength
@@ -108,33 +131,66 @@ class SavedExplanationCreateRequest(BaseModel):
     transitionSentence: str = ""
     fullText: str = Field(..., min_length=1, max_length=6000)
 
+    @model_validator(mode="after")
+    def validate_saved_explanation(self) -> "SavedExplanationCreateRequest":
+        if len(set(self.careerBreakIds)) != len(self.careerBreakIds):
+            raise ValueError("Career-break IDs must be unique.")
+        if not self.fullText.strip():
+            raise ValueError("Explanation text cannot be blank.")
+        return self
+
 
 class SavedExplanationResponse(SavedExplanationCreateRequest):
-    id: str
-    userId: str
+    id: UUID
+    userId: UUID
     createdAt: datetime | None = None
     updatedAt: datetime | None = None
 
 
-class PracticeDraftUpsertRequest(BaseModel):
+class PracticeDraftUpsertRequest(APIModel):
     questionId: str = Field(..., min_length=1, max_length=80)
-    careerBreakId: str | None = None
+    careerBreakId: UUID | None = None
     draftAnswer: str = Field(default="", max_length=6000)
 
 
-class PracticeFeedbackRequest(BaseModel):
+class PracticeFeedbackRequest(APIModel):
     draftAnswer: str = Field(default="", max_length=6000)
     targetRole: str = Field(default="", max_length=120)
 
 
-class FeedbackPoint(BaseModel):
+class PracticeDraftResponse(APIModel):
+    id: UUID
+    questionId: str
+    careerBreakId: UUID | None = None
+    draftAnswer: str
+    createdAt: datetime | None = None
+    updatedAt: datetime | None = None
+
+
+class PracticeQuestionResponse(APIModel):
+    id: str
+    prompt: str
+    focus: str
+    tip: str
+
+
+class FeedbackPoint(APIModel):
     dimension: Literal["Clarity", "Relevance", "Honesty", "Conciseness"]
     status: Literal["strong", "suggestion"]
     message: str
 
 
-class PracticeFeedbackResponse(BaseModel):
+class PracticeFeedbackResponse(APIModel):
     points: list[FeedbackPoint]
     wordCount: int
     estimatedSeconds: int
     summary: str
+
+
+class ExportResponse(APIModel):
+    app: Literal["Resumenest"]
+    exportedAt: datetime
+    profile: ProfileResponse | None = None
+    careerBreaks: list[CareerBreakResponse]
+    savedExplanations: list[SavedExplanationResponse]
+    practiceDrafts: list[PracticeDraftResponse]

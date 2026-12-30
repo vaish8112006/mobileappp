@@ -37,29 +37,51 @@ class SupabaseRepository:
         prefer: str = "return=representation",
     ) -> Any:
         url = f"{self.base_url}/rest/v1/{path.lstrip('/')}"
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            res = await client.request(
-                method,
-                url,
-                headers=self._headers(prefer),
-                params=params,
-                json=json,
-            )
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                res = await client.request(
+                    method,
+                    url,
+                    headers=self._headers(prefer),
+                    params=params,
+                    json=json,
+                )
+        except httpx.TimeoutException as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail="The database request timed out. Please try again.",
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="The database service is temporarily unavailable.",
+            ) from exc
         if res.status_code >= 400:
             raise HTTPException(
-                status_code=res.status_code,
+                status_code=res.status_code if res.status_code < 500 else status.HTTP_502_BAD_GATEWAY,
                 detail=f"Database request failed ({res.status_code}).",
             )
         if res.status_code == 204 or not res.content:
             return None
         return res.json()
 
-    async def rpc(self, function_name: str) -> None:
+    async def rpc(self, function_name: str, payload: dict[str, Any] | None = None) -> None:
         url = f"{self.base_url}/rest/v1/rpc/{function_name}"
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            res = await client.post(url, headers=self._headers(), json={})
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                res = await client.post(url, headers=self._headers(), json=payload or {})
+        except httpx.TimeoutException as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail="The account action timed out. Please try again.",
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="The database service is temporarily unavailable.",
+            ) from exc
         if res.status_code >= 400:
             raise HTTPException(
-                status_code=res.status_code,
+                status_code=res.status_code if res.status_code < 500 else status.HTTP_502_BAD_GATEWAY,
                 detail=f"Account action failed ({res.status_code}).",
             )

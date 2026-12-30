@@ -2,9 +2,11 @@
 
 from datetime import date, timedelta
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.models import CareerBreakCreateRequest, CareerBreakResponse
+from app.main import app
+from app.models import CareerBreakCreateRequest, CareerBreakResponse, GenerateExplanationRequest
 from app.services import evaluate_practice_answer, generate_explanation
 
 
@@ -41,8 +43,8 @@ def test_ongoing_break_clears_end_date() -> None:
 
 def test_explanation_never_invents_activities() -> None:
     entry = CareerBreakResponse(
-        id="b1",
-        userId="u1",
+        id="2a4004d0-76b5-48a3-86f9-1892e4ae31f5",
+        userId="5cbe0080-4423-4ee2-8e61-8cbaad8db0b2",
         title="Family break",
         startDate=date(2023, 1, 1),
         endDate=date(2023, 9, 1),
@@ -59,8 +61,8 @@ def test_explanation_never_invents_activities() -> None:
 
 def test_explanation_multiple_breaks_remain_distinct() -> None:
     b1 = CareerBreakResponse(
-        id="b1",
-        userId="u1",
+        id="2a4004d0-76b5-48a3-86f9-1892e4ae31f5",
+        userId="5cbe0080-4423-4ee2-8e61-8cbaad8db0b2",
         title="Relocation",
         startDate=date(2021, 1, 1),
         endDate=date(2021, 4, 1),
@@ -68,8 +70,8 @@ def test_explanation_multiple_breaks_remain_distinct() -> None:
         category="relocation",
     )
     b2 = CareerBreakResponse(
-        id="b2",
-        userId="u1",
+        id="1fb4ee7a-6dd1-4d15-b349-b97ec9ebcbab",
+        userId="5cbe0080-4423-4ee2-8e61-8cbaad8db0b2",
         title="Study",
         startDate=date(2023, 2, 1),
         endDate=date(2023, 8, 1),
@@ -81,6 +83,21 @@ def test_explanation_multiple_breaks_remain_distinct() -> None:
     assert "2021" in result.contextSentence and "2023" in result.contextSentence
     assert "SQL fundamentals" in result.activitiesSentence
     assert result.contextSentence.index("2021") < result.contextSentence.index("2023")
+
+
+def test_generation_request_requires_unique_uuid_break_ids() -> None:
+    break_id = "2a4004d0-76b5-48a3-86f9-1892e4ae31f5"
+    with pytest.raises(ValidationError):
+        GenerateExplanationRequest(careerBreakIds=["not-a-uuid"])
+    with pytest.raises(ValidationError):
+        GenerateExplanationRequest(careerBreakIds=[break_id, break_id])
+
+
+def test_protected_route_rejects_missing_bearer_token() -> None:
+    with TestClient(app) as client:
+        response = client.get("/api/v1/profile")
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Missing Authorization bearer token."
 
 
 def test_feedback_is_neutral_and_flags_oversharing_or_apology() -> None:

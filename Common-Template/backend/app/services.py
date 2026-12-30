@@ -12,13 +12,13 @@ from .models import (
 
 CATEGORY_PHRASES: dict[str, str] = {
     "family_responsibilities": "personal and family responsibilities",
-    "health_wellbeing": "a planned personal wellbeing break",
-    "education_upskilling": "focused education and skill development",
-    "job_search": "a deliberate career search and transition",
-    "relocation": "a planned relocation",
-    "travel_projects": "travel and independent personal projects",
-    "caregiving": "family caregiving responsibilities",
-    "other": "a planned career break",
+    "health_wellbeing": "health and wellbeing",
+    "education_upskilling": "education and skill development",
+    "job_search": "a job search and career transition",
+    "relocation": "relocation",
+    "travel_projects": "travel and personal projects",
+    "caregiving": "caregiving responsibilities",
+    "other": "a career break",
 }
 
 INTERVIEW_QUESTIONS = [
@@ -37,14 +37,14 @@ INTERVIEW_QUESTIONS = [
     {
         "id": "ready_to_return",
         "prompt": "Why are you ready to return to work now?",
-        "focus": "Express readiness, stability, and forward focus.",
-        "tip": "A clear one-line transition reassures interviewers that the timing works.",
+        "focus": "Share only a next step or readiness detail that feels true to you.",
+        "tip": "You do not need to prove readiness or explain private circumstances.",
     },
     {
         "id": "staying_current",
         "prompt": "How did you keep your skills relevant or stay prepared?",
         "focus": "Highlight any skills, projects, reading, or transferable strengths you recorded.",
-        "tip": "If you focused entirely on personal needs, it is completely okay to say so plainly.",
+        "tip": "Mention only activities or skills you chose to record; it is okay to leave details out.",
     },
     {
         "id": "multiple_breaks",
@@ -68,7 +68,7 @@ def _reason_phrase(entry: CareerBreakResponse) -> str:
         return custom
     if entry.category and entry.category in CATEGORY_PHRASES:
         return CATEGORY_PHRASES[entry.category]
-    return custom or "a planned career break"
+    return custom
 
 
 def _join_natural(items: list[str]) -> str:
@@ -112,25 +112,50 @@ def generate_explanation(
         rng = _format_range(b)
         reason = _reason_phrase(b)
         if fmt == "resume_gap":
-            ctx = _ensure_period(f"{rng} — {reason}")
+            ctx = _ensure_period(f"{rng} — {reason or 'Career break'}")
             if length == "detailed" and b.description.strip():
                 ctx = f"{ctx} {_ensure_period(b.description)}"
+        elif fmt == "job_application":
+            duration_phrase = f" for {reason}" if reason else ""
+            if tone == "simple":
+                ctx = f"I took a break from work{duration_phrase} during {rng}."
+            elif tone == "warm":
+                ctx = f"I stepped away from work{duration_phrase} during {rng}."
+            elif tone == "confident":
+                ctx = f"My career break{duration_phrase} spanned {rng}."
+            else:
+                ctx = f"During {rng}, I took a career break{duration_phrase}."
         else:
+            reason_clause = f" for {reason}" if reason else ""
             opener_map = {
-                "simple": f"From {rng}, I took time away from work for {reason}.",
-                "warm": f"Between {rng}, I stepped back for a period for {reason}.",
-                "confident": f"During {rng}, I took a planned pause for {reason}.",
-                "professional": f"From {rng}, I took a career break for {reason}.",
+                "simple": f"From {rng}, I took time away from work{reason_clause}.",
+                "warm": f"Between {rng}, I stepped back for a period{reason_clause}.",
+                "confident": f"During {rng}, I took a pause{reason_clause}.",
+                "professional": f"From {rng}, I took a career break{reason_clause}.",
             }
             ctx = opener_map[tone]
             if length == "detailed" and b.description.strip():
                 ctx = f"{ctx} {_ensure_period(b.description)}"
     else:
-        summaries = [f"{_format_range(b)}: {_reason_phrase(b)}" for b in ordered]
+        summaries = [
+            f"{_format_range(b)}: {_reason_phrase(b) or 'a career break'}"
+            for b in ordered
+        ]
         if fmt == "resume_gap":
             ctx = _ensure_period(f"Separate career breaks — {'; '.join(summaries)}")
+        elif fmt == "job_application":
+            ctx = (
+                f"My career-break history includes {len(ordered)} separate periods: "
+                f"{_join_natural(summaries)}."
+            )
         else:
-            ctx = f"My career timeline reflects {len(ordered)} separate breaks: {_join_natural(summaries)}."
+            intro_map = {
+                "simple": f"I have {len(ordered)} separate career breaks on my timeline:",
+                "warm": f"My timeline includes {len(ordered)} distinct career breaks:",
+                "confident": f"Across my career, I have {len(ordered)} distinct breaks on my timeline:",
+                "professional": f"My career timeline includes {len(ordered)} separate career breaks:",
+            }
+            ctx = f"{intro_map[tone]} {_join_natural(summaries)}."
 
     # Never invent activities that were not provided
     unique_activities: list[str] = []
@@ -142,39 +167,46 @@ def generate_explanation(
 
     if unique_activities:
         act_list = _join_natural(unique_activities)
-        act_map = {
-            "simple": f"During that time, I spent time on {act_list}.",
-            "warm": f"Along the way, I stayed engaged through {act_list}.",
-            "confident": f"I used this period constructively to focus on {act_list}.",
-            "professional": f"During this period, I engaged in {act_list}.",
-        }
-        activities = act_map[tone]
+        period = "these periods" if len(ordered) > 1 else "this period"
+        activities = f"During {period}, I spent time on {act_list}."
     else:
-        activities = ""
+        descriptions = [b.description.strip() for b in ordered if b.description.strip()]
+        activities = (
+            " ".join(_ensure_period(description) for description in descriptions)
+            if len(ordered) > 1 and length == "detailed"
+            else ""
+        )
 
-    role_clause = f" in {target_role.strip()}" if target_role.strip() else ""
-    if fmt == "resume_gap" and length == "concise":
+    if length == "concise":
         readiness = ""
-    elif unique_activities:
-        readiness = f"This time helped me stay current and prepared{role_clause}."
-    elif length == "detailed" or fmt == "interview_spoken":
-        readiness = f"With that period addressed, I am ready to devote my focus to my next role{role_clause}."
     else:
-        readiness = ""
+        role = target_role.strip()
+        readiness = f"I am targeting {role} roles." if role else ""
 
-    has_ongoing = any(b.isOngoing for b in ordered)
     if fmt == "resume_gap":
-        transition = _ensure_period(
-            f"Currently preparing to return to work{role_clause}"
-            if has_ongoing
-            else f"Ready to return to full-time work{role_clause}"
-        )
+        transition_map = {
+            "simple": "I look forward to my next work opportunity.",
+            "warm": "I am looking forward to the next chapter in my work journey.",
+            "confident": "I look forward to discussing my next opportunity.",
+            "professional": "Looking ahead to my next work opportunity.",
+        }
+        transition = transition_map[tone]
+    elif fmt == "job_application":
+        transition_map = {
+            "simple": "I look forward to my next work opportunity.",
+            "warm": "I welcome the chance to discuss my next steps.",
+            "confident": "I look forward to discussing my next opportunity.",
+            "professional": "I welcome the opportunity to discuss my next steps.",
+        }
+        transition = transition_map[tone]
     else:
-        transition = (
-            f"I am actively preparing to return to a role{role_clause} where I can contribute reliably."
-            if has_ongoing
-            else f"I am now focused on returning to work{role_clause} and contributing consistently to a team."
-        )
+        transition_map = {
+            "simple": "I look forward to my next work opportunity.",
+            "warm": "I am looking forward to the next chapter in my work journey.",
+            "confident": "I look forward to discussing my next opportunity.",
+            "professional": "I look forward to discussing my next work opportunity.",
+        }
+        transition = transition_map[tone]
 
     full = " ".join(part.strip() for part in [ctx, activities, readiness, transition] if part.strip())
     return GeneratedExplanationResponse(

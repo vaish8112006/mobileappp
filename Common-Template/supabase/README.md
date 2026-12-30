@@ -17,7 +17,9 @@ No demo user accounts, sample career histories, or hardcoded secrets are inserte
 
 1. Create a new Supabase project at [supabase.com](https://supabase.com).
 2. In **Authentication → Providers**, enable **Email** (and configure redirect URLs for password reset, e.g., `resumenest://reset-password`).
-3. Open **SQL Editor → New Query**, paste `migrations/0001_initial_schema.sql`, and run it.
+3. Open **SQL Editor → New Query**, run the migration files in order:
+   `migrations/0001_initial_schema.sql`, then
+   `migrations/0002_api_integration.sql`.
    *(Or run `supabase db push` with the Supabase CLI.)*
 4. Copy your project values into local `.env` files (**never commit real `.env` files**):
    - Mobile (`Source-Code/.env`):

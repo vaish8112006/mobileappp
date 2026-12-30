@@ -27,6 +27,7 @@ import {
 import { detectTimelineRelations, formatDateRange } from '../utils/dateUtils';
 import { colors, radii, spacing, typography } from '../theme/tokens';
 import { RootStackParamList } from '../navigation/types';
+import { apiClient, hasAuthenticatedApiSession } from '../services/api';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ExplanationBuilder'>;
 
@@ -57,6 +58,9 @@ export function ExplanationBuilderScreen({ route, navigation }: Props) {
   const [transitionSentence, setTransitionSentence] = useState('');
   const [copied, setCopied] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [generationLoading, setGenerationLoading] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const selectedBreaks = useMemo(
     () => careerBreaks.filter((b) => selectedIds.includes(b.id)),
@@ -68,20 +72,61 @@ export function ExplanationBuilderScreen({ route, navigation }: Props) {
     [selectedBreaks],
   );
 
-  // Regenerate draft strictly from selected user-provided breaks when configuration changes
+  // Regenerate from the backend for authenticated accounts, or locally for local-only use.
   useEffect(() => {
-    const generated = generateExplanationSections({
-      breaks: selectedBreaks,
-      format,
-      length,
-      tone,
-      targetRole: profile?.targetRole ?? '',
-    });
-    setContextSentence(generated.contextSentence);
-    setActivitiesSentence(generated.activitiesSentence);
-    setReadinessSentence(generated.readinessSentence);
-    setTransitionSentence(generated.transitionSentence);
-    setSavedNotice(false);
+    let active = true;
+    const generate = async () => {
+      setGenerationLoading(true);
+      setGenerationError(null);
+      setSaveError(null);
+      setSavedNotice(false);
+
+      try {
+        if (selectedBreaks.length === 0) {
+          setContextSentence('');
+          setActivitiesSentence('');
+          setReadinessSentence('');
+          setTransitionSentence('');
+          return;
+        }
+        const remoteSession = await hasAuthenticatedApiSession();
+        const generated = remoteSession
+          ? await apiClient.generateExplanation({
+              careerBreakIds: selectedBreaks.map((item) => item.id),
+              format,
+              length,
+              tone,
+              targetRole: profile?.targetRole ?? '',
+            })
+          : generateExplanationSections({
+              breaks: selectedBreaks,
+              format,
+              length,
+              tone,
+              targetRole: profile?.targetRole ?? '',
+            });
+        if (!active) return;
+        setContextSentence(generated.contextSentence);
+        setActivitiesSentence(generated.activitiesSentence);
+        setReadinessSentence(generated.readinessSentence);
+        setTransitionSentence(generated.transitionSentence);
+      } catch (err) {
+        if (!active) return;
+        setContextSentence('');
+        setActivitiesSentence('');
+        setReadinessSentence('');
+        setTransitionSentence('');
+        setGenerationError(
+          err instanceof Error ? err.message : 'Unable to generate an explanation.',
+        );
+      } finally {
+        if (active) setGenerationLoading(false);
+      }
+    };
+    void generate();
+    return () => {
+      active = false;
+    };
   }, [selectedBreaks, format, length, tone, profile?.targetRole]);
 
   const combinedText = useMemo(
@@ -114,23 +159,28 @@ export function ExplanationBuilderScreen({ route, navigation }: Props) {
 
   const handleSave = async () => {
     if (selectedBreaks.length === 0 || !combinedText) return;
+    setSaveError(null);
     const defaultLabel =
       selectedBreaks.length > 1
         ? `Combined (${selectedBreaks.length} breaks)`
         : selectedBreaks[0].title;
-    await saveExplanation({
-      careerBreakIds: selectedBreaks.map((b) => b.id),
-      label: label.trim() || defaultLabel,
-      format,
-      length,
-      tone,
-      contextSentence: contextSentence.trim(),
-      activitiesSentence: activitiesSentence.trim(),
-      readinessSentence: readinessSentence.trim(),
-      transitionSentence: transitionSentence.trim(),
-      fullText: combinedText,
-    });
-    setSavedNotice(true);
+    try {
+      await saveExplanation({
+        careerBreakIds: selectedBreaks.map((b) => b.id),
+        label: label.trim() || defaultLabel,
+        format,
+        length,
+        tone,
+        contextSentence: contextSentence.trim(),
+        activitiesSentence: activitiesSentence.trim(),
+        readinessSentence: readinessSentence.trim(),
+        transitionSentence: transitionSentence.trim(),
+        fullText: combinedText,
+      });
+      setSavedNotice(true);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save this explanation.');
+    }
   };
 
   if (careerBreaks.length === 0) {
@@ -158,6 +208,13 @@ export function ExplanationBuilderScreen({ route, navigation }: Props) {
           </Text>
         </View>
       </Card>
+      {generationLoading || generationError ? (
+        <Card tone={generationError ? 'danger' : 'info'}>
+          <Text style={styles.helper}>
+            {generationLoading ? 'Preparing your explanation...' : generationError}
+          </Text>
+        </Card>
+      ) : null}
 
       <Card>
         <Text style={styles.sectionTitle}>1. Choose Career Break(s)</Text>
@@ -305,9 +362,11 @@ export function ExplanationBuilderScreen({ route, navigation }: Props) {
             label={savedNotice ? 'Saved!' : 'Save Draft'}
             icon={savedNotice ? 'checkmark-circle' : 'bookmark-outline'}
             onPress={() => void handleSave()}
+            disabled={generationLoading || Boolean(generationError) || !combinedText}
             style={{ flex: 1 }}
           />
         </View>
+        {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
       </Card>
     </ScreenContainer>
   );
@@ -331,5 +390,6 @@ const styles = StyleSheet.create({
   warningText: { flex: 1, ...typography.caption, color: colors.warning },
   previewLabel: { ...typography.label, color: colors.success },
   previewText: { ...typography.body, color: colors.textPrimary, lineHeight: 24 },
+  errorText: { ...typography.caption, color: colors.danger },
   buttonRow: { flexDirection: 'row', gap: spacing.md },
 });

@@ -45,6 +45,7 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [errors, setErrors] = useState<CareerBreakValidationErrors>({});
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (existing) {
@@ -66,6 +67,7 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
       : '';
 
   const handleSave = async () => {
+    setSaveError(null);
     const input = {
       title,
       startDate,
@@ -91,6 +93,8 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
         const created = await addCareerBreak(input);
         navigation.replace('CareerBreakDetail', { breakId: created.id });
       }
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save this career break.');
     } finally {
       setSaving(false);
     }
@@ -246,6 +250,11 @@ export function CareerBreakFormScreen({ route, navigation }: Props) {
         variant="ghost"
         onPress={() => navigation.goBack()}
       />
+      {saveError ? (
+        <Card tone="danger">
+          <Text style={styles.dateError}>{saveError}</Text>
+        </Card>
+      ) : null}
     </ScreenContainer>
   );
 }

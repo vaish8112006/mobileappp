@@ -16,8 +16,10 @@ import {
   INTERVIEW_QUESTIONS,
 } from '../features/practice/interviewPractice';
 import { useApp } from '../state/AppContext';
+import { PracticeFeedback } from '../types';
 import { colors, radii, spacing, typography } from '../theme/tokens';
 import { RootStackParamList } from '../navigation/types';
+import { apiClient, hasAuthenticatedApiSession } from '../services/api';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InterviewPractice'>;
 
@@ -34,6 +36,9 @@ export function InterviewPracticeScreen({ route }: Props) {
   const [savedNotice, setSavedNotice] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<PracticeFeedback | null>(null);
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
   const activeQuestion =
     INTERVIEW_QUESTIONS.find((q) => q.id === selectedQuestionId) ??
@@ -71,10 +76,38 @@ export function InterviewPracticeScreen({ route }: Props) {
     setSaveError(null);
   }, [selectedQuestionId, selectedBreakId, savedDraft, scopedBreaks, profile?.targetRole]);
 
-  const feedback = useMemo(
-    () => evaluatePracticeAnswer(draft, profile?.targetRole ?? ''),
-    [draft, profile?.targetRole],
-  );
+  useEffect(() => {
+    let active = true;
+    setFeedback(null);
+    setFeedbackError(null);
+    setFeedbackLoading(true);
+
+    const timer = setTimeout(() => {
+      const loadFeedback = async () => {
+        try {
+          const remoteSession = await hasAuthenticatedApiSession();
+          const result = remoteSession
+            ? await apiClient.getPracticeFeedback(draft, profile?.targetRole ?? '')
+            : evaluatePracticeAnswer(draft, profile?.targetRole ?? '');
+          if (active) setFeedback(result);
+        } catch (err) {
+          if (active) {
+            setFeedbackError(
+              err instanceof Error ? err.message : 'Unable to load writing feedback.',
+            );
+          }
+        } finally {
+          if (active) setFeedbackLoading(false);
+        }
+      };
+      void loadFeedback();
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [draft, profile?.targetRole]);
 
   const handleLoadGeneratedDraft = () => {
     const next = buildDraftForQuestion(
@@ -164,8 +197,12 @@ export function InterviewPracticeScreen({ route }: Props) {
         />
 
         <View style={styles.metaRow}>
-          <Badge label={`${feedback.wordCount} words`} />
-          <Badge label={`~${feedback.estimatedSeconds}s spoken`} tone="primary" />
+          {feedback ? (
+            <>
+              <Badge label={`${feedback.wordCount} words`} />
+              <Badge label={`~${feedback.estimatedSeconds}s spoken`} tone="primary" />
+            </>
+          ) : null}
         </View>
 
         <View style={styles.btnRow}>
@@ -192,33 +229,40 @@ export function InterviewPracticeScreen({ route }: Props) {
 
       <Card>
         <Text style={styles.sectionTitle}>Constructive Writing Feedback</Text>
-        <Text style={styles.feedbackSummary}>{feedback.summary}</Text>
-
-        <View style={styles.pointsList}>
-          {feedback.points.map((pt) => (
-            <View
-              key={pt.dimension}
-              style={[
-                styles.pointRow,
-                pt.status === 'strong' ? styles.pointStrong : styles.pointSuggest,
-              ]}
-            >
-              <Ionicons
-                name={
-                  pt.status === 'strong'
-                    ? 'checkmark-circle-outline'
-                    : 'bulb-outline'
-                }
-                size={18}
-                color={pt.status === 'strong' ? colors.success : colors.primary}
-              />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.pointDim}>{pt.dimension}</Text>
-                <Text style={styles.pointMsg}>{pt.message}</Text>
-              </View>
+        {feedbackLoading ? (
+          <Text style={styles.feedbackSummary}>Reviewing clarity and conciseness...</Text>
+        ) : null}
+        {feedbackError ? <Text style={styles.feedbackError}>{feedbackError}</Text> : null}
+        {feedback ? (
+          <>
+            <Text style={styles.feedbackSummary}>{feedback.summary}</Text>
+            <View style={styles.pointsList}>
+              {feedback.points.map((pt) => (
+                <View
+                  key={pt.dimension}
+                  style={[
+                    styles.pointRow,
+                    pt.status === 'strong' ? styles.pointStrong : styles.pointSuggest,
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      pt.status === 'strong'
+                        ? 'checkmark-circle-outline'
+                        : 'bulb-outline'
+                    }
+                    size={18}
+                    color={pt.status === 'strong' ? colors.success : colors.primary}
+                  />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.pointDim}>{pt.dimension}</Text>
+                    <Text style={styles.pointMsg}>{pt.message}</Text>
+                  </View>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </>
+        ) : null}
       </Card>
     </ScreenContainer>
   );
@@ -241,6 +285,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   btnRow: { flexDirection: 'row', gap: spacing.sm },
   feedbackSummary: { ...typography.bodySmall, color: colors.textSecondary },
+  feedbackError: { ...typography.bodySmall, color: colors.danger },
   pointsList: { gap: spacing.sm },
   pointRow: {
     flexDirection: 'row',

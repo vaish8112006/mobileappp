@@ -100,10 +100,10 @@ export async function sendPasswordReset(email: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function signOutFromSupabase(): Promise<void> {
+export async function signOutFromSupabase(scope: 'global' | 'local' = 'global'): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
-  const { error } = await client.auth.signOut();
+  const { error } = await client.auth.signOut({ scope });
   if (error) throw new Error(error.message);
 }
 

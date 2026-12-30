@@ -2,7 +2,11 @@
 **/.dart_tool/
 **/build/
 **/.idea/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
 **/*.iml
+*.py[cod]
 **/android/.gradle/
 **/android/local.properties
 **/.flutter-plugins-dependencies
@@ -21,3 +25,9 @@
 # OS noise
 .DS_Store
 Thumbs.db
+
+# Local environment files (keep example templates trackable)
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
