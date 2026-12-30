@@ -148,13 +148,15 @@ function buildContextSentence(
     }
 
     const opener =
-      tone === 'simple'
-        ? `From ${range}${durationClause}, I took time away from work${reasonClause}.`
-        : tone === 'warm'
-          ? `Between ${range}${durationClause}, I stepped back for a period${reasonClause}.`
-          : tone === 'confident'
-            ? `During ${range}${durationClause}, I took a pause${reasonClause}.`
-            : `From ${range}${durationClause}, I took a career break${reasonClause}.`;
+      format === 'job_application'
+        ? `During ${range}${durationClause}, I took a career break${reasonClause}.`
+        : tone === 'simple'
+          ? `From ${range}${durationClause}, I took time away from work${reasonClause}.`
+          : tone === 'warm'
+            ? `Between ${range}${durationClause}, I stepped back for a period${reasonClause}.`
+            : tone === 'confident'
+              ? `During ${range}${durationClause}, I took a pause${reasonClause}.`
+              : `From ${range}${durationClause}, I took a career break${reasonClause}.`;
 
     if (length === 'detailed' && userDesc) {
       return `${opener} ${ensureSentence(userDesc)}`;
@@ -167,15 +169,18 @@ function buildContextSentence(
   if (format === 'resume_gap') {
     return ensureSentence(`Separate career breaks — ${periodSummaries.join('; ')}`);
   }
+  if (format === 'job_application') {
+    return `My career-break history includes ${sorted.length} separate periods: ${joinNatural(periodSummaries)}.`;
+  }
 
   const intro =
     tone === 'simple'
       ? `I have ${sorted.length} separate career breaks on my timeline:`
       : tone === 'warm'
-        ? `My timeline includes ${sorted.length} distinct pauses:`
+        ? `My timeline includes ${sorted.length} distinct career breaks:`
         : tone === 'confident'
           ? `Across my career, I have ${sorted.length} distinct breaks on my timeline:`
-          : `My career timeline reflects ${sorted.length} separate periods away from full-time work:`;
+          : `My career timeline includes ${sorted.length} separate career breaks:`;
 
   return `${intro} ${joinNatural(periodSummaries)}.`;
 }
@@ -200,15 +205,15 @@ function buildActivitiesSentence(
   }
 
   const list = joinNatural(allActivities);
-  return `During this period, I spent time on ${list}.`;
+  const periodReference = breaks.length > 1 ? 'these periods' : 'this period';
+  return `During ${periodReference}, I spent time on ${list}.`;
 }
 
 function buildReadinessSentence(
   targetRole: string,
-  format: ExplanationFormat,
   length: ExplanationLength,
 ): string {
-  if (format === 'resume_gap' && length === 'concise') {
+  if (length === 'concise') {
     return '';
   }
 
@@ -222,6 +227,9 @@ function buildTransitionSentence(
 ): string {
   if (format === 'resume_gap') {
     return ensureSentence('Looking ahead to my next work opportunity');
+  }
+  if (format === 'job_application') {
+    return 'I welcome the opportunity to discuss my next steps.';
   }
 
   if (tone === 'simple') {
@@ -256,7 +264,7 @@ export function generateExplanationSections(params: {
   return {
     contextSentence: buildContextSentence(breaks, format, tone, length),
     activitiesSentence: buildActivitiesSentence(breaks, length),
-    readinessSentence: buildReadinessSentence(targetRole, format, length),
+    readinessSentence: buildReadinessSentence(targetRole, length),
     transitionSentence: buildTransitionSentence(format, tone),
   };
 }
