@@ -32,6 +32,8 @@ export function InterviewPracticeScreen({ route }: Props) {
   );
   const [draft, setDraft] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const activeQuestion =
     INTERVIEW_QUESTIONS.find((q) => q.id === selectedQuestionId) ??
@@ -44,10 +46,18 @@ export function InterviewPracticeScreen({ route }: Props) {
     return found ? [found] : careerBreaks;
   }, [careerBreaks, selectedBreakId, selectedQuestionId]);
 
+  const draftBreakId = selectedQuestionId === 'multiple_breaks' ? null : selectedBreakId;
+  const savedDraft = useMemo(
+    () =>
+      practiceDrafts.find(
+        (d) => d.questionId === selectedQuestionId && d.careerBreakId === draftBreakId,
+      ),
+    [practiceDrafts, selectedQuestionId, draftBreakId],
+  );
+
   useEffect(() => {
-    const existing = practiceDrafts.find((d) => d.questionId === selectedQuestionId);
-    if (existing) {
-      setDraft(existing.draftAnswer);
+    if (savedDraft) {
+      setDraft(savedDraft.draftAnswer);
     } else {
       setDraft(
         buildDraftForQuestion(
@@ -58,7 +68,8 @@ export function InterviewPracticeScreen({ route }: Props) {
       );
     }
     setSavedNotice(false);
-  }, [selectedQuestionId, selectedBreakId]);
+    setSaveError(null);
+  }, [selectedQuestionId, selectedBreakId, savedDraft, scopedBreaks, profile?.targetRole]);
 
   const feedback = useMemo(
     () => evaluatePracticeAnswer(draft, profile?.targetRole ?? ''),
@@ -76,8 +87,16 @@ export function InterviewPracticeScreen({ route }: Props) {
   };
 
   const handleSave = async () => {
-    await upsertPracticeDraft(selectedQuestionId, selectedBreakId, draft);
-    setSavedNotice(true);
+    setSaveError(null);
+    setSaving(true);
+    try {
+      await upsertPracticeDraft(selectedQuestionId, draftBreakId, draft);
+      setSavedNotice(true);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save this practice draft.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -138,7 +157,9 @@ export function InterviewPracticeScreen({ route }: Props) {
           onChangeText={(v) => {
             setDraft(v);
             setSavedNotice(false);
+            setSaveError(null);
           }}
+          error={saveError}
           style={{ minHeight: 132 }}
         />
 
@@ -163,6 +184,7 @@ export function InterviewPracticeScreen({ route }: Props) {
             size="sm"
             icon={savedNotice ? 'checkmark' : 'bookmark-outline'}
             onPress={() => void handleSave()}
+            loading={saving}
             style={{ flex: 1 }}
           />
         </View>

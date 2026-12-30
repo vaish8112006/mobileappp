@@ -9,7 +9,6 @@ import {
   generateExplanationSections,
 } from '../explanation/explanationBuilder';
 import { formatDateRange } from '../../utils/dateUtils';
-import { getCategoryDisplayLabel } from '../categories/categories';
 
 export const INTERVIEW_QUESTIONS: InterviewQuestion[] = [
   {
@@ -27,14 +26,14 @@ export const INTERVIEW_QUESTIONS: InterviewQuestion[] = [
   {
     id: 'ready_to_return',
     prompt: 'Why are you ready to return to work now?',
-    focus: 'Express readiness, stability, and forward focus.',
-    tip: 'A clear one-line transition reassures interviewers that the timing works.',
+    focus: 'Share only a next step or readiness detail that feels true to you.',
+    tip: 'You do not need to prove readiness or explain private circumstances.',
   },
   {
     id: 'staying_current',
     prompt: 'How did you keep your skills relevant or stay prepared?',
     focus: 'Highlight any skills, projects, reading, or transferable strengths you recorded.',
-    tip: 'If you focused entirely on personal needs, it is completely okay to say so plainly.',
+    tip: 'Mention only activities or skills you chose to record; it is okay to leave details out.',
   },
   {
     id: 'multiple_breaks',
@@ -52,7 +51,6 @@ export function buildDraftForQuestion(
   if (breaks.length === 0) return '';
 
   const primary = breaks[0];
-  const rolePhrase = targetRole.trim() ? ` in ${targetRole.trim()}` : '';
 
   if (questionId === 'explain_gap') {
     const sections = generateExplanationSections({
@@ -69,19 +67,16 @@ export function buildDraftForQuestion(
     const activities = primary.activitiesAndSkills.filter(Boolean);
     const range = formatDateRange(primary.startDate, primary.endDate, primary.isOngoing);
     if (activities.length > 0) {
-      return `During ${range}, I focused on ${activities.join(', ')}.`;
+      return `During ${range}, I spent time on ${activities.join(', ')}.`;
     }
-    const label = getCategoryDisplayLabel(primary.category, primary.customCategoryLabel);
     if (primary.description.trim()) {
-      return `During ${range}, my focus was ${label.toLowerCase()}. ${primary.description.trim()}`;
+      return `${range}: ${primary.description.trim()}`;
     }
-    return `During ${range}, my primary focus was ${label.toLowerCase()}.`;
+    return '';
   }
 
   if (questionId === 'ready_to_return') {
-    return primary.isOngoing
-      ? `My circumstances are now ready for a return to work${rolePhrase}, and I am looking forward to contributing consistently to a team.`
-      : `That chapter is complete, and I am ready to devote my full focus to my next role${rolePhrase}.`;
+    return targetRole.trim() ? `I am targeting ${targetRole.trim()} roles.` : '';
   }
 
   if (questionId === 'staying_current') {
@@ -89,9 +84,9 @@ export function buildDraftForQuestion(
       new Set(breaks.flatMap((b) => b.activitiesAndSkills.map((a) => a.trim()).filter(Boolean))),
     );
     if (activities.length > 0) {
-      return `I stayed prepared through ${activities.join(', ')}. I am ready to apply those strengths${rolePhrase}.`;
+      return `I spent time on ${activities.join(', ')}.`;
     }
-    return `During my break, my main priority was personal rather than coursework. I am now ready to refocus on contributing${rolePhrase}.`;
+    return '';
   }
 
   if (questionId === 'multiple_breaks') {
@@ -179,7 +174,7 @@ export function evaluatePracticeAnswer(
     points.push({
       dimension: 'Relevance',
       status: 'suggestion',
-      message: 'End with one calm sentence about your readiness for your next role.',
+      message: 'Add a next-step detail if it feels relevant and true for you.',
     });
   } else if (hasForwardFocus || mentionsRole) {
     points.push({
@@ -191,7 +186,7 @@ export function evaluatePracticeAnswer(
     points.push({
       dimension: 'Relevance',
       status: 'suggestion',
-      message: 'Add a brief closing line explaining why you are ready to step into your next role.',
+      message: 'If it feels useful, add a brief next-step line that is accurate for you.',
     });
   }
 

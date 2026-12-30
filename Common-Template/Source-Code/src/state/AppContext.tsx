@@ -332,10 +332,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const upsertPracticeDraft = useCallback(
     async (questionId: string, careerBreakId: string | null, draftAnswer: string) => {
       const now = new Date().toISOString();
-      const existing = practiceDrafts.find((d) => d.questionId === questionId);
+      const existing = practiceDrafts.find(
+        (d) => d.questionId === questionId && d.careerBreakId === careerBreakId,
+      );
       const next = existing
         ? practiceDrafts.map((d) =>
-            d.questionId === questionId
+            d.questionId === questionId && d.careerBreakId === careerBreakId
               ? { ...d, careerBreakId, draftAnswer, updatedAt: now }
               : d,
           )
