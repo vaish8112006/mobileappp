@@ -31,7 +31,7 @@ export const CAREER_BREAK_CATEGORIES: CareerBreakCategoryMeta[] = [
     label: 'Health or Wellbeing',
     shortLabel: 'Wellbeing',
     description: 'Taking time to recover, recharge, or address personal wellbeing.',
-    professionalPhrase: 'a planned personal wellbeing break',
+    professionalPhrase: 'health and wellbeing',
     iconName: 'leaf-outline',
   },
   {
@@ -39,7 +39,7 @@ export const CAREER_BREAK_CATEGORIES: CareerBreakCategoryMeta[] = [
     label: 'Education or Upskilling',
     shortLabel: 'Learning',
     description: 'Formal study, certifications, courses, or focused skill building.',
-    professionalPhrase: 'focused education and skill development',
+    professionalPhrase: 'education and skill development',
     iconName: 'school-outline',
   },
   {
@@ -47,7 +47,7 @@ export const CAREER_BREAK_CATEGORIES: CareerBreakCategoryMeta[] = [
     label: 'Job Search',
     shortLabel: 'Job Search',
     description: 'Transitioning between roles or conducting a targeted career search.',
-    professionalPhrase: 'a deliberate career search and transition',
+    professionalPhrase: 'a job search and career transition',
     iconName: 'search-outline',
   },
   {
@@ -55,7 +55,7 @@ export const CAREER_BREAK_CATEGORIES: CareerBreakCategoryMeta[] = [
     label: 'Relocation',
     shortLabel: 'Relocation',
     description: 'Moving to a new city, region, or country and getting settled.',
-    professionalPhrase: 'a planned relocation',
+    professionalPhrase: 'relocation',
     iconName: 'map-outline',
   },
   {
@@ -63,7 +63,7 @@ export const CAREER_BREAK_CATEGORIES: CareerBreakCategoryMeta[] = [
     label: 'Travel or Personal Projects',
     shortLabel: 'Projects',
     description: 'Sabbatical travel, independent projects, volunteering, or exploration.',
-    professionalPhrase: 'travel and independent personal projects',
+    professionalPhrase: 'travel and personal projects',
     iconName: 'compass-outline',
   },
   {
@@ -71,7 +71,7 @@ export const CAREER_BREAK_CATEGORIES: CareerBreakCategoryMeta[] = [
     label: 'Caregiving',
     shortLabel: 'Caregiving',
     description: 'Supporting a family member or loved one through a period of care.',
-    professionalPhrase: 'family caregiving responsibilities',
+    professionalPhrase: 'caregiving responsibilities',
     iconName: 'heart-outline',
   },
   {
@@ -79,7 +79,7 @@ export const CAREER_BREAK_CATEGORIES: CareerBreakCategoryMeta[] = [
     label: 'Other',
     shortLabel: 'Other',
     description: 'Add your own concise label if none of these fit.',
-    professionalPhrase: 'a planned career break',
+    professionalPhrase: 'a career break',
     iconName: 'create-outline',
   },
 ];

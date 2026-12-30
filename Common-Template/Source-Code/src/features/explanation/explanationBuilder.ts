@@ -105,7 +105,7 @@ function describeSingleBreakContext(entry: CareerBreak): string {
   if (reasonPhrase) {
     return `${range}${durationText}: ${reasonPhrase}`;
   }
-  return `${range}${durationText}: a planned career break`;
+  return `${range}${durationText}: a career break`;
 }
 
 function buildContextSentence(
@@ -153,7 +153,7 @@ function buildContextSentence(
         : tone === 'warm'
           ? `Between ${range}${durationClause}, I stepped back for a period${reasonClause}.`
           : tone === 'confident'
-            ? `During ${range}${durationClause}, I took a planned pause${reasonClause}.`
+            ? `During ${range}${durationClause}, I took a pause${reasonClause}.`
             : `From ${range}${durationClause}, I took a career break${reasonClause}.`;
 
     if (length === 'detailed' && userDesc) {
@@ -174,7 +174,7 @@ function buildContextSentence(
       : tone === 'warm'
         ? `My timeline includes ${sorted.length} distinct pauses:`
         : tone === 'confident'
-          ? `Across my career, I planned ${sorted.length} distinct breaks:`
+          ? `Across my career, I have ${sorted.length} distinct breaks on my timeline:`
           : `My career timeline reflects ${sorted.length} separate periods away from full-time work:`;
 
   return `${intro} ${joinNatural(periodSummaries)}.`;
@@ -183,7 +183,6 @@ function buildContextSentence(
 function buildActivitiesSentence(
   breaks: CareerBreak[],
   length: ExplanationLength,
-  tone: ExplanationTone,
 ): string {
   const allActivities = Array.from(
     new Set(breaks.flatMap((b) => b.activitiesAndSkills.map((a) => a.trim()).filter(Boolean))),
@@ -201,114 +200,40 @@ function buildActivitiesSentence(
   }
 
   const list = joinNatural(allActivities);
-  if (tone === 'simple') {
-    return `During that time, I spent time on ${list}.`;
-  }
-  if (tone === 'warm') {
-    return `Along the way, I stayed engaged through ${list}.`;
-  }
-  if (tone === 'confident') {
-    return `I used this period constructively to focus on ${list}.`;
-  }
-  return `During this period, I engaged in ${list}.`;
+  return `During this period, I spent time on ${list}.`;
 }
 
 function buildReadinessSentence(
-  breaks: CareerBreak[],
   targetRole: string,
   format: ExplanationFormat,
   length: ExplanationLength,
-  tone: ExplanationTone,
 ): string {
-  const allActivities = Array.from(
-    new Set(breaks.flatMap((b) => b.activitiesAndSkills.map((a) => a.trim()).filter(Boolean))),
-  );
-  const hasOngoing = breaks.some((b) => b.isOngoing);
-  const roleClause = targetRole.trim() ? ` as I pursue ${targetRole.trim()} roles` : '';
-
   if (format === 'resume_gap' && length === 'concise') {
     return '';
   }
 
-  if (allActivities.length > 0) {
-    if (tone === 'simple') {
-      return `That experience kept me prepared${roleClause}.`;
-    }
-    if (tone === 'warm') {
-      return `Those experiences helped me stay connected and grounded${roleClause}.`;
-    }
-    if (tone === 'confident') {
-      return `That focus leaves me prepared to contribute${roleClause}.`;
-    }
-    return `This time helped me stay current and prepared${roleClause}.`;
-  }
-
-  if (hasOngoing) {
-    return length === 'detailed'
-      ? `I am now exploring my next opportunity${roleClause}.`
-      : '';
-  }
-
-  if (length === 'detailed' || format === 'interview_spoken') {
-    return tone === 'simple'
-      ? `With that period behind me, I am ready to focus on work${roleClause}.`
-      : tone === 'warm'
-        ? `I feel glad to have addressed that chapter and I am ready to refocus on work${roleClause}.`
-        : tone === 'confident'
-          ? `That chapter is complete, and my focus is fully on my next role${roleClause}.`
-          : `With that period resolved, I am ready to devote my full focus to my next role${roleClause}.`;
-  }
-
-  return '';
+  const role = targetRole.trim();
+  return role ? `I am targeting ${role} roles.` : '';
 }
 
 function buildTransitionSentence(
-  breaks: CareerBreak[],
-  targetRole: string,
   format: ExplanationFormat,
   tone: ExplanationTone,
 ): string {
-  const hasOngoing = breaks.some((b) => b.isOngoing);
-  const rolePhrase = targetRole.trim() ? ` in ${targetRole.trim()}` : '';
-
   if (format === 'resume_gap') {
-    return hasOngoing
-      ? ensureSentence(`Currently preparing to return to work${rolePhrase}`)
-      : ensureSentence(`Ready to return to full-time work${rolePhrase}`);
+    return ensureSentence('Looking ahead to my next work opportunity');
   }
 
-  if (format === 'interview_spoken') {
-    if (tone === 'simple') {
-      return hasOngoing
-        ? `I am now ready to step back into a role${rolePhrase} and contribute consistently.`
-        : `I am excited to return to work${rolePhrase} and bring steady focus to the team.`;
-    }
-    if (tone === 'warm') {
-      return hasOngoing
-        ? `I am looking forward to stepping into my next chapter${rolePhrase} and contributing thoughtfully.`
-        : `I am genuinely looking forward to returning${rolePhrase} and collaborating with a team again.`;
-    }
-    if (tone === 'confident') {
-      return hasOngoing
-        ? `I am ready to step into my next role${rolePhrase} and deliver reliable results.`
-        : `I am ready to re-enter the workforce${rolePhrase} with clear direction and full commitment.`;
-    }
-    return hasOngoing
-      ? `I am actively preparing to return to a role${rolePhrase} where I can contribute reliably.`
-      : `I am now focused on returning to work${rolePhrase} and contributing consistently to a team.`;
-  }
-
-  // job_application
   if (tone === 'simple') {
-    return `I am ready to return to work${rolePhrase} and focus on doing a great job.`;
+    return 'I look forward to my next work opportunity.';
   }
   if (tone === 'warm') {
-    return `I am looking forward to bringing my focus and commitment back to work${rolePhrase}.`;
+    return 'I am looking forward to the next chapter in my work journey.';
   }
   if (tone === 'confident') {
-    return `I am fully focused on my next opportunity${rolePhrase} and ready to make a strong contribution.`;
+    return 'I look forward to discussing my next opportunity.';
   }
-  return `I am prepared and motivated to step into my next opportunity${rolePhrase}.`;
+  return 'I look forward to discussing my next work opportunity.';
 }
 
 export function generateExplanationSections(params: {
@@ -330,9 +255,9 @@ export function generateExplanationSections(params: {
 
   return {
     contextSentence: buildContextSentence(breaks, format, tone, length),
-    activitiesSentence: buildActivitiesSentence(breaks, length, tone),
-    readinessSentence: buildReadinessSentence(breaks, targetRole, format, length, tone),
-    transitionSentence: buildTransitionSentence(breaks, targetRole, format, tone),
+    activitiesSentence: buildActivitiesSentence(breaks, length),
+    readinessSentence: buildReadinessSentence(targetRole, format, length),
+    transitionSentence: buildTransitionSentence(format, tone),
   };
 }
 

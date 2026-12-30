@@ -153,8 +153,8 @@ export function ExplanationBuilderScreen({ route, navigation }: Props) {
         <View style={styles.honestRow}>
           <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
           <Text style={styles.honestText}>
-            Truthful by design: every sentence below uses only your saved dates,
-            category, description, and listed activities.
+            Truthful by design: suggestions use your saved break details and target
+            role. Add or edit readiness language only if it reflects your experience.
           </Text>
         </View>
       </Card>
@@ -262,6 +262,7 @@ export function ExplanationBuilderScreen({ route, navigation }: Props) {
           label="Relevant Learning or Readiness"
           optional
           multiline
+          placeholder="Add a learning or readiness point only if it reflects what you provided."
           value={readinessSentence}
           onChangeText={(v) => {
             setReadinessSentence(v);
