@@ -1,6 +1,6 @@
 # Resumenest — Supabase Setup & RLS Verification
 
-This folder contains the PostgreSQL schema and Row-Level Security (RLS) migration for **Resumenest**.
+This folder contains the PostgreSQL schema and Row-Level Security (RLS) migrations for **Resumenest**.
 
 ## Tables Created (`migrations/0001_initial_schema.sql`)
 
@@ -12,6 +12,11 @@ This folder contains the PostgreSQL schema and Row-Level Security (RLS) migratio
 | `public.practice_drafts` | User-editable interview practice drafts | `auth.uid() = user_id` |
 
 No demo user accounts, sample career histories, or hardcoded secrets are inserted.
+
+The initial migration enables RLS and defines per-operation policies for each
+table. Migration `0002_api_integration.sql` also rejects explanation and practice
+draft references to another user's career breaks, including writes made directly
+through Supabase rather than through the API.
 
 ## Setup Steps
 
@@ -29,13 +34,20 @@ No demo user accounts, sample career histories, or hardcoded secrets are inserte
    - Backend (`backend/.env`):
      - `SUPABASE_URL`
      - `SUPABASE_ANON_KEY`
-     - `SUPABASE_JWT_SECRET` *(or JWKS verification — server-side only, never in the mobile app!)*
+     - `SUPABASE_JWT_SECRET` *(optional; server-only. When unset, the API validates tokens with Supabase Auth.)*
 
 ## Verifying CRUD & RLS Isolation
 
-With two test users (`User A` and `User B`) created in your own Supabase project:
+In a non-production project, create two ordinary Supabase Auth users and copy
+their user UUIDs from **Authentication → Users**. Replace the two UUID
+placeholders in `tests/rls_crud_verification.sql`, then run that script in the
+Supabase SQL Editor. It temporarily assumes the `authenticated` role and sets
+each user's JWT subject claim while checking profile, career-break, and saved
+explanation create/read/update/delete operations. It also checks that the
+second user cannot read, update, delete, or reference the first user's records.
+The script runs inside a transaction and rolls back its test data.
 
-1. As `User A`: insert a row into `career_breaks`, read it back, update its `title`, and save a row in `saved_explanations`.
-2. As `User B`: run `SELECT * FROM public.career_breaks` — confirm **0 rows** from `User A` are visible.
-3. As `User B`: attempt `UPDATE` or `DELETE` on `User A`'s row ID — confirm **0 rows affected**.
-4. As `User A`: confirm `DELETE` removes their row, and calling `select public.delete_own_account();` cascades and deletes their profile, career breaks, explanations, and practice drafts.
+The script raises an exception if any check fails. For normal app-level
+verification, configure the Expo app and backend as described above, then
+exercise the same operations through the authenticated app; API requests forward
+the user's token so PostgreSQL RLS remains active.
