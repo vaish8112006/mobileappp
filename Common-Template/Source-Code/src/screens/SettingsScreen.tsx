@@ -46,8 +46,11 @@ export function SettingsScreen({ navigation }: Props) {
   const [savedProfileMsg, setSavedProfileMsg] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -72,11 +75,15 @@ export function SettingsScreen({ navigation }: Props) {
 
   const handleExport = async (format: 'markdown' | 'json') => {
     setExportStatus(null);
+    setExportError(null);
+    setExporting(true);
     try {
       await exportUserData(buildExportBundle(), format);
-      setExportStatus(`Exported as ${format === 'json' ? 'JSON' : 'readable Markdown'}.`);
+      setExportStatus(`Export prepared as ${format === 'json' ? 'JSON' : 'readable Markdown'}.`);
     } catch (err) {
-      setExportStatus(err instanceof Error ? err.message : 'Unable to export data.');
+      setExportError(err instanceof Error ? err.message : 'Unable to export data.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -104,6 +111,7 @@ export function SettingsScreen({ navigation }: Props) {
     const message =
       'This will permanently delete your account, profile, career-break entries, saved explanations, and interview practice drafts. This cannot be undone.';
     const run = async () => {
+      setDeletingAccount(true);
       try {
         await deleteAccountAndData();
         const rootNav = navigation.getParent();
@@ -117,6 +125,8 @@ export function SettingsScreen({ navigation }: Props) {
         } else {
           Alert.alert('Delete failed', msg);
         }
+      } finally {
+        setDeletingAccount(false);
       }
     };
 
@@ -201,6 +211,8 @@ export function SettingsScreen({ navigation }: Props) {
             size="sm"
             icon="document-outline"
             onPress={() => void handleExport('markdown')}
+            loading={exporting}
+            disabled={exporting}
             style={{ flex: 1 }}
           />
           <Button
@@ -209,10 +221,13 @@ export function SettingsScreen({ navigation }: Props) {
             size="sm"
             icon="code-slash-outline"
             onPress={() => void handleExport('json')}
+            loading={exporting}
+            disabled={exporting}
             style={{ flex: 1 }}
           />
         </View>
         {exportStatus ? <Text style={styles.statusText}>{exportStatus}</Text> : null}
+        {exportError ? <Text style={styles.errorText}>{exportError}</Text> : null}
       </Card>
 
       <Card tone="info">
@@ -221,10 +236,19 @@ export function SettingsScreen({ navigation }: Props) {
           <Text style={styles.infoTitle}>Privacy & What Is Stored</Text>
         </View>
         <Text style={styles.body}>
-          Resumenest stores only the profile details, career-break dates, optional
-          descriptions, activities, notes, explanations, and practice drafts you
-          explicitly enter. No demo histories, trackers, or fabricated claims are ever
-          added.
+          Your profile, career-break dates, optional descriptions, activities, notes,
+          saved explanations, and practice drafts are stored. Local-only sessions keep
+          this information on this device. Signed-in accounts use your Supabase
+          PostgreSQL project when both Supabase and the API are configured; database
+          access is scoped to your account. Optional notes may contain personal
+          information. Exports include your profile, timeline, notes, explanations,
+          and practice drafts. Passwords are handled by Supabase Auth and aren't part
+          of your export. No demo histories or fabricated career details are added.
+        </Text>
+        <Text style={styles.body}>
+          Delete Account & All Data removes your account records from the connected
+          database and clears Resumenest data stored on this device. Deletion is
+          permanent.
         </Text>
         <View style={styles.statusRow}>
           <Badge
@@ -247,12 +271,15 @@ export function SettingsScreen({ navigation }: Props) {
           icon="log-out-outline"
           onPress={() => void handleSignOut()}
           loading={signingOut}
+          disabled={deletingAccount}
         />
         <Button
           label="Delete Account & All Data"
           variant="danger"
           icon="trash-outline"
           onPress={confirmDeleteAccount}
+          loading={deletingAccount}
+          disabled={signingOut}
         />
       </Card>
 
@@ -272,6 +299,7 @@ const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   btnRow: { flexDirection: 'row', gap: spacing.sm },
   statusText: { ...typography.caption, color: colors.success },
+  errorText: { ...typography.caption, color: colors.danger },
   signOutError: { ...typography.bodySmall, color: colors.danger },
   infoHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   infoTitle: { ...typography.label, color: colors.info },

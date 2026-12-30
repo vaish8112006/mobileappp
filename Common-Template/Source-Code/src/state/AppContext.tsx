@@ -494,7 +494,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await signOutFromSupabase('local');
     } else if (isSupabaseConfigured && profile?.email) {
       await deleteSupabaseAccount();
-      await signOutFromSupabase();
+      await signOutFromSupabase('local');
     }
     await clearAllLocalData();
     setOnboardingCompleted(false);
